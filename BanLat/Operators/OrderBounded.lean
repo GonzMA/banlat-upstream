@@ -250,4 +250,32 @@ instance :
   smul_le_smul_of_nonneg_left _ hr _ _ hfg := le_iff.mpr fun x hx =>
     smul_le_smul_of_nonneg_left (le_iff.mp hfg x hx) hr
 
+section Continuous
+
+variable {E F : Type*} [NormedAddCommGroup E] [Lattice E] [IsOrderedAddMonoid E]
+  [BanachLattice E]
+  [NormedAddCommGroup F] [Lattice F] [IsOrderedAddMonoid F]
+  [NormedVectorLattice F]
+
+/-- The linear map sending an order-bounded operator to its underlying
+continuous linear map. -/
+noncomputable def toContinuousLinearMap :
+    OrderBoundedHom E F →ₗ[ℝ] (E →L[ℝ] F) where
+  toFun T := ⟨T.toLinearMap, T.isOrderBounded'.continuous⟩
+  map_add' _ _ := ContinuousLinearMap.ext (fun _ ↦ rfl)
+  map_smul' _ _ := ContinuousLinearMap.ext (fun _ ↦ rfl)
+
+/-- Passing to the continuous linear map preserves evaluation. -/
+@[simp]
+theorem toContinuousLinearMap_apply (T : OrderBoundedHom E F) (x : E) :
+    toContinuousLinearMap T x = T x := by
+  rfl
+
+/-- Passing to the continuous linear map is injective. -/
+theorem toContinuousLinearMap_injective :
+    Function.Injective (toContinuousLinearMap (E := E) (F := F)) := by
+  exact fun _ _ h ↦ OrderBoundedHom.ext (fun x ↦ DFunLike.congr_fun h x)
+
+end Continuous
+
 end OrderBoundedHom

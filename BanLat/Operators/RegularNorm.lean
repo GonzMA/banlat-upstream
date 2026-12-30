@@ -2,7 +2,6 @@
 Authors: Gonzalo Martínez-Fernández
 -/
 
-import BanLat.Operators.RegularContinuous
 import BanLat.Operators.RieszKantorovich
 import Mathlib.Analysis.Normed.Group.Completeness
 import Mathlib.Analysis.Normed.Module.Seminorm.Basic
@@ -12,7 +11,7 @@ import Mathlib.Analysis.Normed.Operator.Completeness
 /-!
 # Regular norm
 
-Continuous regular operators between normed vector lattices carry the regular norm, defined
+Regular continuous operators between normed vector lattices carry the regular norm, defined
 as the infimum of the operator norms of their continuous positive majorants. This norm is
 submultiplicative under composition and complete whenever the codomain is complete.
 For a Banach lattice domain and a Dedekind complete codomain, it induces a lattice norm on
@@ -32,7 +31,8 @@ variable {E F : Type*} [NormedAddCommGroup E] [Lattice E] [IsOrderedAddMonoid E]
 private def majorantNorms (T : RegularContinuousLinearMap E F) : Set ℝ :=
   {r | ∃ S : E →L[ℝ] F, (∀ x, |T x| ≤ S |x|) ∧ ‖S‖ = r}
 
-/-- Every continuous regular operator has a continuous majorant. -/
+/-- For a regular continuous operator `T`, the set of operator norms of its continuous
+positive majorants is nonempty. -/
 private lemma majorantNorms_nonempty (T : RegularContinuousLinearMap E F) :
     (majorantNorms T).Nonempty :=
   (T.exists_dominating).elim (fun S hS ↦ ⟨‖S‖, S, hS, rfl⟩)
@@ -42,13 +42,15 @@ private lemma majorantNorms_bddBelow (T : RegularContinuousLinearMap E F) :
     BddBelow (majorantNorms T) :=
   ⟨0, fun _ ⟨S, _, hS⟩ ↦ hS ▸ norm_nonneg S⟩
 
-/-- The infimum used to construct the regular norm. -/
-private noncomputable def normAux (T : RegularContinuousLinearMap E F) : ℝ :=
-  sInf (majorantNorms T)
+/-- For `T : RegularContinuousLinearMap E F`, the regular norm `‖T‖` is the infimum of the
+operator norms of its continuous positive majorants. The usual operator norm is
+`‖toContinuousLinearMap T‖`. This instance sets the notation. We prove the norm axioms below. -/
+private noncomputable instance : Norm (RegularContinuousLinearMap E F) where
+  norm T := sInf (majorantNorms T)
 
-/-- Each continuous majorant bounds the defining infimum. -/
-private lemma normAux_le (T : RegularContinuousLinearMap E F) (S : E →L[ℝ] F)
-    (h : ∀ x, |T x| ≤ S |x|) : normAux T ≤ ‖S‖ :=
+/-- The regular norm of `T` is at most the operator norm of any continuous majorant of `T`. -/
+private lemma regular_norm_le (T : RegularContinuousLinearMap E F) (S : E →L[ℝ] F)
+    (h : ∀ x, |T x| ≤ S |x|) : ‖T‖ ≤ ‖S‖ :=
   csInf_le (majorantNorms_bddBelow T) ⟨S, h, rfl⟩
 
 /-- Domination of absolute values implies domination of operator norms. -/
@@ -58,80 +60,76 @@ private lemma opNorm_le_of_domination (T S : E →L[ℝ] F)
     (norm_le_norm_of_abs_le_abs ((h x).trans (le_abs_self _))).trans
       ((S.le_opNorm |x|).trans_eq (congrArg (‖S‖ * ·) (norm_abs_eq_norm x))))
 
-/-- The defining infimum dominates the usual operator norm. -/
-private lemma opNorm_le_normAux (T : RegularContinuousLinearMap E F) :
-    ‖toContinuousLinearMap T‖ ≤ normAux T :=
+/-- The usual operator norm of `T` is at most its regular norm. -/
+private lemma opNorm_le_regular_norm (T : RegularContinuousLinearMap E F) :
+    ‖toContinuousLinearMap T‖ ≤ ‖T‖ :=
   le_csInf (majorantNorms_nonempty T)
     (fun _ ⟨S, hS, hr⟩ ↦ (opNorm_le_of_domination _ S hS).trans_eq hr)
 
-/-- The defining infimum is nonnegative. -/
-private lemma normAux_nonneg (T : RegularContinuousLinearMap E F) : 0 ≤ normAux T :=
-  (norm_nonneg (toContinuousLinearMap T)).trans (opNorm_le_normAux T)
+private lemma regular_norm_nonneg (T : RegularContinuousLinearMap E F) : 0 ≤ ‖T‖ :=
+  (norm_nonneg (toContinuousLinearMap T)).trans (opNorm_le_regular_norm T)
 
-/-- The defining infimum vanishes at the zero operator. -/
-private lemma normAux_zero : normAux (0 : RegularContinuousLinearMap E F) = 0 :=
+private lemma regular_norm_zero : ‖(0 : RegularContinuousLinearMap E F)‖ = 0 :=
   le_antisymm
-    ((normAux_le 0 0 (fun _ ↦ show |(0 : F)| ≤ 0 from (abs_zero).le)).trans_eq norm_zero)
-    (normAux_nonneg 0)
+    ((regular_norm_le 0 0 (fun _ ↦ show |(0 : F)| ≤ 0 from (abs_zero).le)).trans_eq norm_zero)
+    (regular_norm_nonneg 0)
 
-/-- Continuous majorants approximate the defining infimum from above. -/
+/-- The operator norms of continuous majorants of `T` approximate `‖T‖` from above. -/
 private lemma exists_dominating_lt (T : RegularContinuousLinearMap E F) {ε : ℝ}
-    (hε : 0 < ε) : ∃ S : E →L[ℝ] F, (∀ x, |T x| ≤ S |x|) ∧ ‖S‖ < normAux T + ε := by
+    (hε : 0 < ε) : ∃ S : E →L[ℝ] F, (∀ x, |T x| ≤ S |x|) ∧ ‖S‖ < ‖T‖ + ε := by
   obtain ⟨r, ⟨S, hS, rfl⟩, hr⟩ := exists_lt_of_csInf_lt (majorantNorms_nonempty T)
-    (lt_add_of_pos_right (normAux T) hε)
+    (lt_add_of_pos_right ‖T‖ hε)
   exact ⟨S, hS, hr⟩
 
-/-- Sums of majorants give the triangle inequality for the defining infimum. -/
-private lemma normAux_add_le (T U : RegularContinuousLinearMap E F) :
-    normAux (T + U) ≤ normAux T + normAux U := by
+/-- The regular norm satisfies the triangle inequality. -/
+private lemma regular_norm_add_le (T U : RegularContinuousLinearMap E F) :
+    ‖T + U‖ ≤ ‖T‖ + ‖U‖ := by
   refine le_of_forall_pos_le_add (fun ε hε ↦ ?_)
   obtain ⟨S, hS, hSn⟩ := exists_dominating_lt T (half_pos hε)
   obtain ⟨R, hR, hRn⟩ := exists_dominating_lt U (half_pos hε)
-  exact (normAux_le (T + U) (S + R)
+  exact (regular_norm_le (T + U) (S + R)
     (fun x ↦ (abs_add_le (T x) (U x)).trans (add_le_add (hS x) (hR x)))).trans
       ((norm_add_le S R).trans (by linarith))
 
-/-- Scaling majorants bounds the defining infimum of a scalar multiple. -/
-private lemma normAux_smul_le (c : ℝ) (T : RegularContinuousLinearMap E F) :
-    normAux (c • T) ≤ ‖c‖ * normAux T := by
+/-- For a real scalar `c`, the regular norm satisfies `‖c • T‖ ≤ ‖c‖ * ‖T‖`. -/
+private lemma regular_norm_smul_le (c : ℝ) (T : RegularContinuousLinearMap E F) :
+    ‖c • T‖ ≤ ‖c‖ * ‖T‖ := by
   by_cases hc : c = 0
-  · simp only [hc, zero_smul, normAux_zero, norm_zero, zero_mul, le_refl]
+  · simp only [hc, zero_smul, regular_norm_zero, norm_zero, zero_mul, le_refl]
   · have hc' : 0 < ‖c‖ := norm_pos_iff.mpr hc
     rw [mul_comm, ← div_le_iff₀ hc']
     refine le_csInf (majorantNorms_nonempty T) ?_
     rintro _ ⟨S, hS, rfl⟩
     apply (div_le_iff₀ hc').mpr
-    exact (normAux_le (c • T) (|c| • S) (fun x ↦ by
+    exact (regular_norm_le (c • T) (|c| • S) (fun x ↦ by
       change |c • T x| ≤ |c| • S |x|
       rw [abs_smul']
       exact smul_le_smul_of_nonneg_left (hS x) (abs_nonneg c))).trans_eq
         (by simp only [norm_smul, Real.norm_eq_abs, abs_abs, mul_comm])
 
-/-- The defining infimum is a real seminorm. -/
+/-- The regular norm satisfies the seminorm axioms. -/
 private noncomputable def regularSeminorm : Seminorm ℝ (RegularContinuousLinearMap E F) :=
-  Seminorm.ofSMulLE normAux normAux_zero normAux_add_le normAux_smul_le
+  Seminorm.ofSMulLE (fun T : RegularContinuousLinearMap E F ↦ ‖T‖)
+    regular_norm_zero regular_norm_add_le regular_norm_smul_le
 
-/-- The provisional norm is the infimum of majorant norms. -/
-private noncomputable instance : Norm (RegularContinuousLinearMap E F) :=
-  ⟨normAux⟩
-
-/-- Domination of the operator norm makes the regular seminorm a norm. -/
+/-- This seminorm is a norm because it dominates the usual operator norm.
+If `‖T‖ = 0`, then `toContinuousLinearMap T` vanishes and hence `T = 0`. -/
 private lemma regular_norm_core : NormedSpace.Core ℝ (RegularContinuousLinearMap E F) where
-  norm_nonneg := normAux_nonneg
+  norm_nonneg := regular_norm_nonneg
   norm_smul := regularSeminorm.smul'
-  norm_triangle := normAux_add_le
+  norm_triangle := regular_norm_add_le
   norm_eq_zero_iff T := ⟨fun h ↦ toContinuousLinearMap_injective
-    ((norm_eq_zero.mp (le_antisymm ((opNorm_le_normAux T).trans_eq h) (norm_nonneg _))).trans
-      (map_zero toContinuousLinearMap).symm), fun h ↦ h ▸ normAux_zero⟩
+    ((norm_eq_zero.mp (le_antisymm ((opNorm_le_regular_norm T).trans_eq h) (norm_nonneg _))).trans
+      (map_zero toContinuousLinearMap).symm), fun h ↦ h ▸ regular_norm_zero⟩
 
-/-- The regular norm makes continuous regular operators a normed additive group. -/
+/-- The regular norm makes regular continuous operators a normed additive group. -/
 noncomputable instance instNormedAddCommGroup :
     NormedAddCommGroup (RegularContinuousLinearMap E F) :=
   NormedAddCommGroup.ofCore regular_norm_core
 
-/-- Continuous regular operators form a real normed space under the regular norm. -/
+/-- Regular continuous operators form a real normed space under the regular norm. -/
 noncomputable instance instNormedSpace : NormedSpace ℝ (RegularContinuousLinearMap E F) where
-  norm_smul_le := normAux_smul_le
+  norm_smul_le := regular_norm_smul_le
 
 /-- The regular norm is the infimum of the operator norms of continuous majorants. -/
 theorem norm_def (T : RegularContinuousLinearMap E F) :
@@ -141,12 +139,12 @@ theorem norm_def (T : RegularContinuousLinearMap E F) :
 /-- A continuous majorant bounds the regular norm. -/
 theorem norm_le_of_domination (T : RegularContinuousLinearMap E F) (S : E →L[ℝ] F)
     (h : ∀ x, |T x| ≤ S |x|) : ‖T‖ ≤ ‖S‖ :=
-  normAux_le T S h
+  regular_norm_le T S h
 
 /-- The usual operator norm is at most the regular norm. -/
 theorem norm_toContinuousLinearMap_le (T : RegularContinuousLinearMap E F) :
     ‖toContinuousLinearMap T‖ ≤ ‖T‖ :=
-  opNorm_le_normAux T
+  opNorm_le_regular_norm T
 
 /-- A continuous positive majorant can be chosen arbitrarily close to the regular norm. -/
 theorem exists_dominating_norm_lt (T : RegularContinuousLinearMap E F) {ε : ℝ} (hε : 0 < ε) :
@@ -273,34 +271,6 @@ namespace OrderBoundedHom
 
 variable {E F : Type*}
 
-section Continuous
-
-variable [NormedAddCommGroup E] [Lattice E] [IsOrderedAddMonoid E]
-  [BanachLattice E]
-  [NormedAddCommGroup F] [Lattice F] [IsOrderedAddMonoid F]
-  [NormedVectorLattice F]
-
-/-- The linear map sending an order-bounded operator to its underlying
-continuous linear map. -/
-noncomputable def toContinuousLinearMap :
-    OrderBoundedHom E F →ₗ[ℝ] (E →L[ℝ] F) where
-  toFun T := ⟨T.toLinearMap, T.isOrderBounded'.continuous⟩
-  map_add' _ _ := ContinuousLinearMap.ext (fun _ ↦ rfl)
-  map_smul' _ _ := ContinuousLinearMap.ext (fun _ ↦ rfl)
-
-/-- Passing to the continuous linear map preserves evaluation. -/
-@[simp]
-theorem toContinuousLinearMap_apply (T : OrderBoundedHom E F) (x : E) :
-    toContinuousLinearMap T x = T x := by
-  rfl
-
-/-- Passing to the continuous linear map is injective. -/
-theorem toContinuousLinearMap_injective :
-    Function.Injective (toContinuousLinearMap (E := E) (F := F)) := by
-  exact fun _ _ h ↦ OrderBoundedHom.ext (fun x ↦ DFunLike.congr_fun h x)
-
-end Continuous
-
 section RegularNorm
 
 variable [NormedAddCommGroup E] [Lattice E] [IsOrderedAddMonoid E]
@@ -316,7 +286,7 @@ private lemma opNorm_mono {T S : OrderBoundedHom E F} (hT : 0 ≤ T) (hTS : T �
       (le_iff.mp hTS |x| (abs_nonneg x)))
 
 /-- With a Banach domain and Dedekind complete codomain, order-bounded operators
-are precisely the continuous regular operators. -/
+are precisely the regular continuous operators. -/
 private noncomputable def regularEquiv :
     OrderBoundedHom E F ≃ₗ[ℝ] RegularContinuousLinearMap E F where
   toFun T := RegularContinuousLinearMap.ofRegular (toContinuousLinearMap T)
@@ -353,7 +323,7 @@ private lemma norm_regularEquiv (T : OrderBoundedHom E F) :
   · rintro _ ⟨S, hS, rfl⟩
     exact modulus_opNorm_le_of_domination T S hS
 
-/-- The regular norm on order-bounded operators is induced by continuous regular operators. -/
+/-- The regular norm on order-bounded operators is induced by regular continuous operators. -/
 noncomputable instance instNormedAddCommGroup :
     NormedAddCommGroup (OrderBoundedHom E F) :=
   NormedAddCommGroup.induced _ _ regularEquiv regularEquiv.injective
@@ -362,19 +332,20 @@ noncomputable instance instNormedAddCommGroup :
 noncomputable instance instNormedSpace : NormedSpace ℝ (OrderBoundedHom E F) :=
   NormedSpace.induced ℝ _ _ regularEquiv
 
-/-- The regular norm is the operator norm of the modulus. -/
+/-- The regular norm of an order-bounded operator equals the operator norm of its modulus. -/
 theorem norm_def (T : OrderBoundedHom E F) :
     ‖T‖ = ‖toContinuousLinearMap |T|‖ :=
   norm_regularEquiv T
 
 /-- For a Banach lattice domain and a Dedekind complete codomain, order-bounded operators
-are linearly isometric to continuous regular operators. -/
+are linearly isometric to regular continuous operators. -/
 noncomputable def continuousRegularIsometryEquiv :
     OrderBoundedHom E F ≃ₗᵢ[ℝ] RegularContinuousLinearMap E F where
   toLinearEquiv := regularEquiv
   norm_map' _ := rfl
 
-/-- The regular norm is the minimum operator norm among operators dominating the modulus. -/
+/-- The regular norm of an order-bounded operator `T` is the minimum of the operator norms
+of order-bounded operators dominating `|T|`. -/
 theorem isLeast_opNorm (T : OrderBoundedHom E F) :
     IsLeast {r : ℝ | ∃ S : OrderBoundedHom E F, |T| ≤ S ∧
       ‖toContinuousLinearMap S‖ = r} ‖T‖ := by
@@ -382,35 +353,37 @@ theorem isLeast_opNorm (T : OrderBoundedHom E F) :
     fun _ ⟨S, hS, hr⟩ ↦ (norm_def T).trans_le
       ((opNorm_mono (abs_nonneg T) hS).trans_eq hr)⟩
 
-/-- The regular norm is the infimum of the operator norms of operators dominating its modulus. -/
+/-- The regular norm of an order-bounded operator `T` is the infimum of the operator norms
+of order-bounded operators dominating `|T|`. -/
 theorem norm_eq_sInf (T : OrderBoundedHom E F) :
     ‖T‖ = sInf {r : ℝ | ∃ S : OrderBoundedHom E F, |T| ≤ S ∧
       ‖toContinuousLinearMap S‖ = r} :=
   (isLeast_opNorm T).csInf_eq.symm
 
-/-- The regular operator norm is a lattice norm. -/
+/-- The regular norm is a lattice norm on `OrderBoundedHom E F` when `E` is a Banach lattice
+and `F` is a Dedekind complete normed vector lattice. -/
 noncomputable instance instNormedVectorLattice :
     NormedVectorLattice (OrderBoundedHom E F) where
   solid {T S} h := (norm_def T).trans_le
     ((opNorm_mono (abs_nonneg T) h).trans_eq (norm_def S).symm)
   norm_smul := norm_smul
 
-/-- The operator norm is bounded by the regular norm. -/
+/-- The operator norm of an order-bounded operator is at most its regular norm. -/
 theorem norm_toContinuousLinearMap_le (T : OrderBoundedHom E F) :
     ‖toContinuousLinearMap T‖ ≤ ‖T‖ :=
   RegularContinuousLinearMap.norm_toContinuousLinearMap_le (regularEquiv T)
 
-/-- For positive operators, the regular and operator norms coincide. -/
+/-- The regular norm of a positive order-bounded operator equals its operator norm. -/
 theorem norm_eq_opNorm_of_nonneg {T : OrderBoundedHom E F} (hT : 0 ≤ T) :
     ‖T‖ = ‖toContinuousLinearMap T‖ := by
   rw [norm_def, abs_of_nonneg hT]
 
-/-- The regular norm bounds the norm of every operator value. -/
+/-- For an order-bounded operator `T`, the regular norm gives the bound `‖T x‖ ≤ ‖T‖ * ‖x‖`. -/
 theorem norm_apply_le (T : OrderBoundedHom E F) (x : E) :
     ‖T x‖ ≤ ‖T‖ * ‖x‖ :=
   RegularContinuousLinearMap.norm_apply_le (regularEquiv T) x
 
-/-- The regular operator norm is complete when the codomain is complete. -/
+/-- If `F` is complete, then `OrderBoundedHom E F` is complete in the regular norm. -/
 noncomputable instance instCompleteSpace [CompleteSpace F] :
     CompleteSpace (OrderBoundedHom E F) :=
   continuousRegularIsometryEquiv.toIsometryEquiv.completeSpace
